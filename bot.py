@@ -111,7 +111,7 @@ async def cmd_today(message: Message):
 
 @dp.message(Command("tomorrow"))
 async def cmd_tomorrow(message: Message):
-    tomorrow = datetime.now() + timedelta(days=1)
+    tomorrow = sl.now_local() + timedelta(days=1)
     await message.answer(sl.format_day(sl.today_key(tomorrow), DATA))
 
 
@@ -147,7 +147,7 @@ async def cmd_day(message: Message, command: CommandObject):
     if arg in ("сегодня", "today"):
         key = sl.today_key()
     elif arg in ("завтра", "tomorrow"):
-        key = sl.today_key(datetime.now() + timedelta(days=1))
+        key = sl.today_key(sl.now_local() + timedelta(days=1))
     else:
         key = sl.find_day_key(arg)
 
@@ -165,7 +165,7 @@ async def cb_today(callback: CallbackQuery):
 
 @dp.callback_query(F.data == "tomorrow")
 async def cb_tomorrow(callback: CallbackQuery):
-    tomorrow = datetime.now() + timedelta(days=1)
+    tomorrow = sl.now_local() + timedelta(days=1)
     await _show(callback, sl.format_day(sl.today_key(tomorrow), DATA))
 
 
