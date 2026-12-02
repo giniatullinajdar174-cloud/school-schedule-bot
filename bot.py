@@ -6,6 +6,7 @@
 import asyncio
 import logging
 import os
+import sys
 from datetime import datetime, timedelta
 
 from aiogram import Bot, Dispatcher
@@ -19,13 +20,14 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # На Bothost данные для сохранения живут в /app/data; локально — рядом с ботом.
 LOG_DIR = "/app/data" if os.path.isdir("/app/data") else BASE_DIR
 
-# Логи пишем в файл — работает и в pythonw (без консоли).
-logging.basicConfig(
-    filename=os.path.join(LOG_DIR, "bot.log"),
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    encoding="utf-8",
-)
+# Логи: всегда в файл (работает и в pythonw без консоли),
+# плюс в stdout, если консоль/облако есть — Bothost читает именно stdout.
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+_log_handlers = [logging.FileHandler(os.path.join(LOG_DIR, "bot.log"), encoding="utf-8")]
+if sys.stdout is not None:
+    _log_handlers.append(logging.StreamHandler(sys.stdout))
+
+logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, handlers=_log_handlers, force=True)
 logger = logging.getLogger("school-bot")
 
 
