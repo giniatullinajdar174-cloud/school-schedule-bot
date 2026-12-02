@@ -9,9 +9,10 @@ import os
 import sys
 from datetime import datetime, timedelta
 
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandObject
-from aiogram.types import Message
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
+from aiogram.exceptions import TelegramBadRequest
 
 import schedule_logic as sl
 
@@ -58,12 +59,44 @@ HELP = (
     "/help — эта справка"
 )
 
+
+def main_menu() -> InlineKeyboardMarkup:
+    """Кликабельные кнопки под сообщением."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📅 Сегодня", callback_data="today"),
+         InlineKeyboardButton(text="➡️ Завтра", callback_data="tomorrow")],
+        [InlineKeyboardButton(text="⏱ Сейчас", callback_data="now"),
+         InlineKeyboardButton(text="📆 Вся неделя", callback_data="week")],
+        [InlineKeyboardButton(text="🔔 Звонки", callback_data="bell")],
+        [InlineKeyboardButton(text="Пн", callback_data="day:mon"),
+         InlineKeyboardButton(text="Вт", callback_data="day:tue"),
+         InlineKeyboardButton(text="Ср", callback_data="day:wed"),
+         InlineKeyboardButton(text="Чт", callback_data="day:thu")],
+        [InlineKeyboardButton(text="Пт", callback_data="day:fri"),
+         InlineKeyboardButton(text="Сб", callback_data="day:sat"),
+         InlineKeyboardButton(text="Вс", callback_data="day:sun")],
+    ])
+
+
+async def _show(callback: CallbackQuery, text: str):
+    """Обновляет сообщение с кнопками; если текст тот же — не падает."""
+    try:
+        await callback.message.edit_text(text, reply_markup=main_menu())
+    except TelegramBadRequest as exc:
+        if "message is not modified" not in str(exc):
+            await callback.message.answer(text, reply_markup=main_menu())
+    await callback.answer()
+
+
 dp = Dispatcher()
 
 
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
-    await message.answer("Привет! Я бот с расписанием уроков 📅\n\n" + HELP)
+    await message.answer(
+        "Привет! Я бот с расписанием уроков 📅\n\nВыбери, что показать:",
+        reply_markup=main_menu(),
+    )
 
 
 @dp.message(Command("help"))
@@ -123,6 +156,42 @@ async def cmd_day(message: Message, command: CommandObject):
         return
 
     await message.answer(sl.format_day(key, DATA))
+
+
+@dp.callback_query(F.data == "today")
+async def cb_today(callback: CallbackQuery):
+    await _show(callback, sl.format_day(sl.today_key(), DATA))
+
+
+@dp.callback_query(F.data == "tomorrow")
+async def cb_tomorrow(callback: CallbackQuery):
+    tomorrow = datetime.now() + timedelta(days=1)
+    await _show(callback, sl.format_day(sl.today_key(tomorrow), DATA))
+
+
+@dp.callback_query(F.data == "week")
+async def cb_week(callback: CallbackQuery):
+    text = "\n\n".join(sl.format_day(key, DATA) for key in sl.WEEKDAY_KEYS)
+    await _show(callback, text)
+
+
+@dp.callback_query(F.data == "bell")
+async def cb_bell(callback: CallbackQuery):
+    lines = ["🔔 Звонки:", ""]
+    for lt in DATA.get("lesson_times", []):
+        lines.append(f"{lt['num']}. {lt['start']}–{lt['end']}")
+    await _show(callback, "\n".join(lines))
+
+
+@dp.callback_query(F.data == "now")
+async def cb_now(callback: CallbackQuery):
+    await _show(callback, sl.format_now(sl.today_key(), DATA))
+
+
+@dp.callback_query(F.data.startswith("day:"))
+async def cb_day(callback: CallbackQuery):
+    key = callback.data.split(":", 1)[1]
+    await _show(callback, sl.format_day(key, DATA))
 
 
 async def main():
