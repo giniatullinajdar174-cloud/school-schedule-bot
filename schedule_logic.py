@@ -5,6 +5,22 @@
 """
 import json
 from datetime import datetime, time
+from zoneinfo import ZoneInfo
+
+# Часовой пояс школы. Сервер Bothost в Нидерландах, поэтому «сейчас»
+# считаем не по серверу, а явно по Екатеринбургу (UTC+5).
+TZ_NAME = "Asia/Yekaterinburg"
+try:
+    SCHOOL_TZ = ZoneInfo(TZ_NAME)
+except Exception:  # на случай, если в системе нет базы часовых поясов
+    SCHOOL_TZ = None
+
+
+def now_local():
+    """Текущее время по поясу школы (naive — чтобы сравнивать с '08:00')."""
+    if SCHOOL_TZ is not None:
+        return datetime.now(SCHOOL_TZ).replace(tzinfo=None)
+    return datetime.now()
 
 # Порядок дней: mon..sun (совпадает с datetime.weekday(): Пн=0 ... Вс=6)
 WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -37,7 +53,7 @@ def _to_time(value):
 
 def today_key(now=None):
     """Ключ дня недели для даты (по умолчанию — сейчас)."""
-    now = now or datetime.now()
+    now = now or now_local()
     return WEEKDAY_KEYS[now.weekday()]
 
 
@@ -92,7 +108,7 @@ def lesson_state(key, data, now=None):
       {"status": "over"}      - уроки закончились
       {"status": "none"}      - сегодня уроков нет
     """
-    now = now or datetime.now()
+    now = now or now_local()
     day = data.get("days", {}).get(key)
     if not day:
         return {"status": "none"}
