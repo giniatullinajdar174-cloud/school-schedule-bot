@@ -48,12 +48,15 @@ TOKEN = _load_token()
 
 DATA = sl.load_schedule(os.path.join(BASE_DIR, "schedule.json"))
 
+# В боте показываем только учебные дни — без субботы и воскресенья.
+SCHOOL_DAYS = ("mon", "tue", "wed", "thu", "fri")
+
 HELP = (
     "Команды:\n"
     "/today — расписание на сегодня\n"
     "/tomorrow — расписание на завтра\n"
-    "/week — вся неделя\n"
-    "/day <день> — расписание на выбранный день (1–7 или пн/вт/…)\n"
+    "/week — вся неделя (пн–пт)\n"
+    "/day <день> — расписание на выбранный день (1–5 или пн/вт/…)\n"
     "/now — какой урок сейчас и что дальше\n"
     "/bell — звонки (время уроков)\n"
     "/help — эта справка"
@@ -72,9 +75,7 @@ def main_menu() -> InlineKeyboardMarkup:
          InlineKeyboardButton(text="Вт", callback_data="day:tue"),
          InlineKeyboardButton(text="Ср", callback_data="day:wed"),
          InlineKeyboardButton(text="Чт", callback_data="day:thu")],
-        [InlineKeyboardButton(text="Пт", callback_data="day:fri"),
-         InlineKeyboardButton(text="Сб", callback_data="day:sat"),
-         InlineKeyboardButton(text="Вс", callback_data="day:sun")],
+        [InlineKeyboardButton(text="Пт", callback_data="day:fri")],
     ])
 
 
@@ -117,7 +118,7 @@ async def cmd_tomorrow(message: Message):
 
 @dp.message(Command("week"))
 async def cmd_week(message: Message):
-    parts = [sl.format_day(key, DATA) for key in sl.WEEKDAY_KEYS]
+    parts = [sl.format_day(key, DATA) for key in SCHOOL_DAYS]
     await message.answer("\n\n".join(parts))
 
 
@@ -139,7 +140,7 @@ async def cmd_day(message: Message, command: CommandObject):
     arg = (command.args or "").strip().lower()
     if not arg:
         await message.answer(
-            "Выбери день: /day 1 (пн) … /day 7 (вс)\n"
+            "Выбери день: /day 1 (пн) … /day 5 (пт)\n"
             "Или: /day пн, /day среда, /day сегодня, /day завтра"
         )
         return
@@ -152,7 +153,7 @@ async def cmd_day(message: Message, command: CommandObject):
         key = sl.find_day_key(arg)
 
     if not key:
-        await message.answer(f"Не понял день «{arg}». Попробуй: /day 1 … /day 7 или /day пн.")
+        await message.answer(f"Не понял день «{arg}». Попробуй: /day 1 … /day 5 или /day пн.")
         return
 
     await message.answer(sl.format_day(key, DATA))
@@ -171,7 +172,7 @@ async def cb_tomorrow(callback: CallbackQuery):
 
 @dp.callback_query(F.data == "week")
 async def cb_week(callback: CallbackQuery):
-    text = "\n\n".join(sl.format_day(key, DATA) for key in sl.WEEKDAY_KEYS)
+    text = "\n\n".join(sl.format_day(key, DATA) for key in SCHOOL_DAYS)
     await _show(callback, text)
 
 
